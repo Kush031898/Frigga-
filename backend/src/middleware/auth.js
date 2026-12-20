@@ -2,6 +2,8 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 
+const OBJECT_ID_PATTERN = /^[a-fA-F0-9]{24}$/;
+
 export function authenticate(req, _res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -15,7 +17,16 @@ export function authenticate(req, _res, next) {
 
   try {
     const payload = jwt.verify(token, env.jwtSecret);
-    req.user = { id: payload.sub, role: payload.role };
+    if (
+      typeof payload !== 'object' ||
+      payload === null ||
+      typeof payload.sub !== 'string' ||
+      !OBJECT_ID_PATTERN.test(payload.sub.trim())
+    ) {
+      return next(new AppError('Invalid authentication token', 401, 'INVALID_TOKEN'));
+    }
+
+    req.user = { id: payload.sub.trim(), role: payload.role };
     return next();
   } catch (err) {
     if (err.name === 'TokenExpiredError') {

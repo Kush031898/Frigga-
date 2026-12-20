@@ -85,7 +85,8 @@ export async function updateIncident(ownerId, incidentId, updates) {
   if (updates.resolutionNotes !== undefined) incident.resolutionNotes = updates.resolutionNotes;
   if (updates.status !== undefined) {
     incident.status = updates.status;
-    incident.resolvedAt = updates.status === 'Resolved' ? new Date() : null;
+    incident.resolvedAt =
+      updates.status === 'Resolved' ? incident.resolvedAt || new Date() : null;
   }
 
   await incident.save();

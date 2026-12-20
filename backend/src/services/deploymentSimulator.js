@@ -144,41 +144,54 @@ export function startDeploymentSimulation({
     stepMs * 2
   );
 
-  // Step 3: Terminal state (Successful or Failed)
+  // Step 3: Atomic conditional transition to terminal state (Successful or Failed)
   schedule(
     key,
     async () => {
       try {
         if (mongoose.connection.readyState !== 1) return;
-        const current = await Deployment.findById(deploymentId);
-        if (!current || current.status !== 'Running') return;
 
         const completedAt = new Date();
-        const startedAt = current.startedAt || current.createdAt || completedAt;
-        const durationMs = Math.max(0, completedAt.getTime() - startedAt.getTime());
+        const reason = shouldSucceed ? null : pickFailureReason();
+        const nextStatus = shouldSucceed ? 'Successful' : 'Failed';
+
+        const updated = await Deployment.findOneAndUpdate(
+          { _id: deploymentId, status: 'Running' },
+          [
+            {
+              $set: {
+                status: nextStatus,
+                errorMessage: reason,
+                completedAt,
+                durationMs: {
+                  $max: [
+                    0,
+                    {
+                      $subtract: [
+                        completedAt,
+                        { $ifNull: ['$startedAt', { $ifNull: ['$createdAt', completedAt] }] }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          { new: true }
+        );
+
+        if (!updated) return;
 
         if (shouldSucceed) {
-          current.status = 'Successful';
-          current.completedAt = completedAt;
-          current.durationMs = durationMs;
-          await current.save();
-
           await appendLog({
             deploymentId,
             projectId,
             ownerId,
             level: 'success',
             stage: 'verify',
-            message: `Deployment succeeded in ${environment}. Health checks passed in ${(durationMs / 1000).toFixed(1)}s.`
+            message: `Deployment succeeded in ${environment}. Health checks passed in ${(updated.durationMs / 1000).toFixed(1)}s.`
           });
         } else {
-          const reason = pickFailureReason();
-          current.status = 'Failed';
-          current.errorMessage = reason;
-          current.completedAt = completedAt;
-          current.durationMs = durationMs;
-          await current.save();
-
           await appendLog({
             deploymentId,
             projectId,
