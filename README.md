@@ -257,15 +257,32 @@ All endpoints live under `/api`. Every route except `/health`, `/auth/register`,
 
 ---
 
+## Code0 Usage Evidence
+
+Screenshots documenting Code0 (`Code-Zero` agent in VS Code) used during DeployPulse code tracing, test planning, task execution, and test verification (the resulting tests are included and verified on `main`):
+
+1. **Incident creation backend flow trace** — Code0 tracing `POST /incidents` across routes, Zod validator, controller, service, and Mongoose model:
+   ![Code0 Incident Backend Flow Trace](docs/code0-evidence/code0-incident-backend-flow-trace.png)
+2. **Test coverage analysis plan** — Code0 plan titled *"DeployPulse regression and integration test coverage"* prioritizing P0 deployment API integration tests:
+   ![Code0 Test Coverage Analysis Plan](docs/code0-evidence/test-coverage-analysis-plan.jpg)
+3. **Incident API task execution** — Code0 executing the planned task *"Test incident creation rules and persistence through the API"* and reporting `44` backend tests across `6` files:
+   ![Code0 Incident API Task Execution](docs/code0-evidence/incident-api-task-execution-44-tests.jpg)
+4. **Incident API test assertions** — Code0 showing `201` creation assertions and noting `46` passing backend tests across `6` files:
+   ![Code0 Incident API Test Assertions](docs/code0-evidence/incident-api-test-assertions-46-passed.png)
+5. **Final verification summary** — Code0 summary reporting completion of remaining plan tasks (`46` backend tests across `6` files, `17` frontend tests across `5` files):
+   ![Code0 Final Verification Summary](docs/code0-evidence/code0-final-verification-46-backend-17-frontend.png)
+
+---
+
 ## Test Results
 
 All tests below were executed against real code paths:
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Backend regression suite (Vitest + Supertest + `mongodb-memory-server`) | `cd backend && npm test` | **4 files passed, 40/40 tests passed** |
+| Backend regression & API integration suite (Vitest + Supertest + `mongodb-memory-server`) | `cd backend && npm test` | **6 files passed, 46/46 tests passed** |
 | Backend live API verification script (health, auth, JWT, CRUD, simulation, logs, incidents, analytics, isolation, cascade delete) | `node verify_backend.mjs` | **55/55 assertions passed** |
-| Frontend journey & formatter suite (Vitest + React Testing Library) | `cd frontend && npm test` | **5 files passed, 15/15 tests passed** |
+| Frontend journey & formatter suite (Vitest + React Testing Library) | `cd frontend && npm test` | **5 files passed, 17/17 tests passed** |
 | Frontend production build | `cd frontend && npm run build` | **Passed** (`dist/` built cleanly; Vite warns >500 kB chunk due to Recharts) |
 | Live browser end-to-end walkthrough (13 journeys, `390×844` mobile & `1280×800` desktop) | Live Vite + Express + MongoDB `7.0.24` | **13/13 journeys passed**, 0 console errors, 0 unexpected HTTP ≥ 400 responses |
 | Live production smoke test (Vercel + Render + MongoDB Atlas) | `https://frigga-one.vercel.app` | **10/10 flows passed**, 0 console/CORS errors, 0 failed HTTP requests (`Dec 20, 2026`) |
