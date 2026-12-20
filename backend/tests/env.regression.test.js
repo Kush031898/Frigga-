@@ -86,6 +86,14 @@ describe('env validation regression tests', () => {
     expect(() => loadEnv({ NODE_ENV: 'production' })).toThrow(/JWT_SECRET/);
   });
 
+  it('strips trailing slashes from CLIENT_URL for exact CORS origin matching', () => {
+    const cfg = loadEnv({
+      NODE_ENV: 'test',
+      CLIENT_URL: 'https://deploypulse.vercel.app///'
+    });
+    expect(cfg.clientUrl).toBe('https://deploypulse.vercel.app');
+  });
+
   it('rejects weak or placeholder JWT_SECRET in production', () => {
     expect(() => loadEnv({ NODE_ENV: 'production', JWT_SECRET: 'too-short-secret' })).toThrow(
       /at least 32 characters/

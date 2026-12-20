@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: deploypulse-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: BCRYPT_ROUNDS
+        value: "10"
+      - key: SIMULATION_STEP_MS
+        value: "1500"
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_URL
+        sync: false

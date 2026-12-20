@@ -169,6 +169,23 @@ npm run build
 ```
 Serve `frontend/dist` behind your preferred static host/reverse proxy and set `VITE_API_BASE_URL` at build time to your deployed backend `/api` URL and `CLIENT_URL` on the backend to your frontend origin.
 
+### 4. Cloud Deployment (MongoDB Atlas + Render + Vercel)
+Deployment configuration files are included in the repository:
+- [`render.yaml`](render.yaml) — Render Blueprint for the Express API (`rootDir: backend`, health check `/api/health`, auto-generated `JWT_SECRET`).
+- [`frontend/vercel.json`](frontend/vercel.json) — SPA rewrite rule so direct navigation/refresh on `/dashboard`, `/deployments/:id`, etc. works on Vercel.
+
+**Steps:**
+1. **MongoDB Atlas:** Create a free M0 cluster, add a database user, allow network access (`0.0.0.0/0` for Render free tier), and copy the connection URI.
+2. **Backend (Render):** Create a new **Blueprint** (or Web Service with root `backend`, build `npm install`, start `npm start`) connected to this GitHub repo. Set:
+   - `MONGODB_URI` = your Atlas URI (include database name, e.g. `/deploypulse`)
+   - `CLIENT_URL` = your Vercel frontend URL (e.g. `https://your-app.vercel.app`)
+   - Copy the resulting backend URL (e.g. `https://deploypulse-api.onrender.com`).
+3. **Frontend (Vercel):** Import this GitHub repo with **Root Directory** = `frontend`, **Build Command** = `npm run build`, **Output Directory** = `dist`, and set:
+   - `VITE_API_BASE_URL` = `https://deploypulse-api.onrender.com/api`
+   - Deploy, then update `CLIENT_URL` on Render if your Vercel URL changed.
+
+> *Note:* Render free-tier services sleep after inactivity, so the first request after idle may take 30–60 seconds to wake up. Treat the free-tier hosted instance as a portfolio demo with non-sensitive test data.
+
 ---
 
 ## Environment Variables

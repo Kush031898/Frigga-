@@ -70,7 +70,7 @@ export function loadEnv(source = process.env) {
     mongodbUri: source.MONGODB_URI || 'mongodb://127.0.0.1:27017/deploypulse',
     jwtSecret: resolveJwtSecret(source, { isTest, isProduction }),
     jwtExpiresIn: source.JWT_EXPIRES_IN || '7d',
-    clientUrl: source.CLIENT_URL || 'http://localhost:5173',
+    clientUrl: (source.CLIENT_URL || 'http://localhost:5173').trim().replace(/\/+$/, ''),
     bcryptRounds: parsePositiveInt('BCRYPT_ROUNDS', source.BCRYPT_ROUNDS, isTest ? 4 : 10, {
       min: isTest ? 4 : 8,
       max: 15
