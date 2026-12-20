@@ -2,7 +2,11 @@
 
 A full-stack MERN application for managing projects, triggering simulated deployments, inspecting pipeline logs, tracking incidents from failed releases, and analysing deployment performance with live MongoDB aggregations.
 
-> **Status:** Backend, frontend, tests, and live end-to-end verification are complete. Built with clean separation of concerns, strict input validation, multi-user data isolation, and zero hardcoded dashboard statistics.
+### Live Demo
+- **Frontend (Vercel):** https://frigga-one.vercel.app
+- **Backend API Health (Render):** https://deploypulse-api-mq14.onrender.com/api/health
+
+> *Note:* The Render backend runs on the free tier and sleeps after inactivity, so the first request after idle may take 30–60 seconds to wake up. Please use test/demo accounts only.
 
 ---
 
