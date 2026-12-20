@@ -1,0 +1,265 @@
+# DeployPulse — Deployment & Release Management Dashboard
+
+A full-stack MERN application for managing projects, triggering simulated deployments, inspecting pipeline logs, tracking incidents from failed releases, and analysing deployment performance with live MongoDB aggregations.
+
+> **Status:** Backend, frontend, tests, and live end-to-end verification are complete. Built with clean separation of concerns, strict input validation, multi-user data isolation, and zero hardcoded dashboard statistics.
+
+---
+
+## Features
+
+- **Authentication & Authorization**
+  - Register and login with `bcryptjs` password hashing (`passwordHash` hidden via `select: false`).
+  - Stateless JWT authentication with strict `sub` claim ObjectId validation.
+  - Protected backend endpoints and React Router `ProtectedRoute` wrapper.
+  - Automatic session restoration on reload and `401` sign-out interceptor.
+- **Project Management**
+  - Full CRUD (create, view, edit, delete) with per-user unique project names.
+  - Live deployment count, success rate, last status, and open incident count per project.
+  - Cascade deletion of linked deployments, logs, and incidents (and cancellation of active simulation timers).
+- **Deployment Management & Simulation**
+  - Supports `Development`, `Staging`, and `Production` environments.
+  - Status lifecycle: `Queued → Running → Successful | Failed`.
+  - Stores branch name, commit hash (normalized lowercase hex), commit message, deployment notes, timestamps, and computed `durationMs`.
+  - Non-blocking asynchronous lifecycle simulator (`auto` ~75/25, forced `success`, or forced `fail`) using atomic conditional MongoDB updates (`findOneAndUpdate`).
+  - Smart conditional frontend polling (polls only while visible deployments are `Queued` or `Running`).
+- **Deployment Logs**
+  - Normalized `DeploymentLog` collection (avoids unbounded embedded arrays).
+  - Chronological terminal-style log stream on deployment details page.
+  - Filterable cross-deployment log explorer by project, deployment status, and log level (`info`, `warn`, `error`, `success`).
+- **Incident Management**
+  - Strictly enforces that incidents can only be created for `Failed` deployments.
+  - Severity levels (`Low`, `Medium`, `High`, `Critical`) and statuses (`Open`, `Investigating`, `Resolved`).
+  - Stores resolution notes and preserves the original `resolvedAt` timestamp across duplicate `Resolved` updates (clears it when reopened).
+- **Analytics Dashboard**
+  - Computed in MongoDB via a single `$facet` aggregation pipeline — zero hardcoded metrics.
+  - Total deployments, successful vs. failed counts, success rate (excluding in-flight deployments), average duration, open incidents, daily trend chart, environment breakdown chart, and recent activity table.
+  - Timeframe (`7`, `14`, `30`, `90` days) and project filters.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 18, Vite 6, React Router 6, Tailwind CSS 3, Axios, Recharts, Lucide Icons |
+| **Backend** | Node.js (ESM), Express 4, Helmet, CORS, Zod, JWT (`jsonwebtoken`), `bcryptjs` |
+| **Database** | MongoDB, Mongoose 8 |
+| **Testing** | Vitest, Supertest, `mongodb-memory-server`, React Testing Library, `jsdom` |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client["Frontend (React + Vite + Tailwind)"]
+        UI["Pages & Components"]
+        CTX["AuthContext"]
+        API["Axios Client\n(JWT + AbortController)"]
+        Charts["Recharts"]
+    end
+
+    subgraph Server["Backend (Node.js + Express, ESM)"]
+        MW["Middleware\n(Helmet, CORS, Auth, Zod, ErrorHandler)"]
+        RT["Routes (/api/*)"]
+        CT["Controllers"]
+        SV["Services & Aggregations"]
+        SIM["DeploymentSimulator\n(Atomic Transitions)"]
+        MD["Mongoose Models"]
+    end
+
+    DB[("MongoDB")]
+
+    UI --> CTX
+    UI --> Charts
+    UI --> API
+    API -->|"REST JSON + Bearer JWT"| MW
+    MW --> RT --> CT --> SV --> MD --> DB
+    SV -->|"Non-blocking handoff"| SIM
+    SIM -->|"State updates & logs"| MD
+```
+
+### Layered Backend Design
+- **Routes** (`src/routes/`): Define endpoints and attach `authenticate` + Zod `validate` middleware.
+- **Controllers** (`src/controllers/`): Thin HTTP adapters returning consistent `{ success, data, meta? }` envelopes.
+- **Services** (`src/services/`): Own business rules, ownership isolation (`owner` / `triggeredBy` / `reportedBy`), cascade deletes, and MongoDB aggregations.
+- **Models** (`src/models/`): `User`, `Project`, `Deployment`, `DeploymentLog`, and `Incident` with query-aligned indexes.
+- **Error Handling** (`src/middleware/errorHandler.js`): Normalizes `AppError`, Mongoose `CastError` / `ValidationError`, duplicate key (`11000` → `409`), and malformed JSON (`400`) without leaking stack traces in production.
+
+---
+
+## Project Structure
+
+```text
+deploypulse/
+├── backend/
+│   ├── src/
+│   │   ├── config/          # env.js (strict validation), db.js
+│   │   ├── controllers/     # Thin HTTP handlers per resource
+│   │   ├── middleware/      # auth.js, validate.js, errorHandler.js, asyncHandler.js
+│   │   ├── models/          # User, Project, Deployment, DeploymentLog, Incident
+│   │   ├── routes/          # Express routers mounted under /api
+│   │   ├── services/        # Business logic, simulator, analytics aggregation
+│   │   ├── utils/           # AppError.js
+│   │   ├── validators/      # Zod request schemas
+│   │   ├── app.js           # Express app factory (exported for Supertest)
+│   │   └── server.js        # Entrypoint with graceful shutdown
+│   ├── tests/               # Vitest regression test suites + mongodb-memory-server setup
+│   ├── .env.example
+│   ├── vitest.config.js
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── api/             # Axios client & endpoint wrappers
+│   │   ├── components/      # common/, layout/AppShell.jsx, charts/AnalyticsCharts.jsx
+│   │   ├── context/         # AuthContext.jsx
+│   │   ├── hooks/           # useDeploymentPolling.js
+│   │   ├── pages/           # Login, Register, Dashboard, Projects, Deployments, Detail, Logs, Incidents
+│   │   ├── routes/          # ProtectedRoute.jsx
+│   │   └── utils/           # formatters.js
+│   ├── tests/               # Vitest + React Testing Library journey tests
+│   ├── .env.example
+│   ├── vite.config.js
+│   └── package.json
+├── docs/
+│   └── screenshots/
+│       └── dashboard.png
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Setup Instructions
+
+### Prerequisites
+- **Node.js** v18+ (verified on v22.19.0)
+- **npm** v9+ (verified on v10.9.3)
+- **MongoDB** (local instance or MongoDB Atlas connection URI)
+
+### 1. Backend Setup
+```bash
+cd backend
+npm install
+cp .env.example .env
+```
+Edit `backend/.env` with your MongoDB URI and a strong random `JWT_SECRET` (at least 32 characters in production).
+
+Start the backend:
+```bash
+npm run dev     # watch mode (development)
+npm start       # standard start
+```
+The API listens on `http://localhost:5000` by default (`GET /api/health` checks database connectivity).
+
+### 2. Frontend Setup
+```bash
+cd frontend
+npm install
+cp .env.example .env   # optional; Vite proxies /api -> http://localhost:5000 in dev
+npm run dev
+```
+Open `http://localhost:5173`.
+
+### 3. Production Build
+```bash
+cd frontend
+npm run build
+```
+Serve `frontend/dist` behind your preferred static host/reverse proxy and set `VITE_API_BASE_URL` at build time to your deployed backend `/api` URL and `CLIENT_URL` on the backend to your frontend origin.
+
+---
+
+## Environment Variables
+
+### Backend (`backend/.env.example`)
+| Variable | Required | Default | Validation / Notes |
+| --- | --- | --- | --- |
+| `NODE_ENV` | No | `development` | `development`, `test`, or `production` |
+| `PORT` | No | `5000` | Integer `1–65535` |
+| `MONGODB_URI` | No | `mongodb://127.0.0.1:27017/deploypulse` | MongoDB connection string |
+| `JWT_SECRET` | Yes (non-test) | Test fallback in `NODE_ENV=test` | Must be `>= 32` chars and non-placeholder in `production` |
+| `JWT_EXPIRES_IN` | No | `7d` | Standard `jsonwebtoken` duration string |
+| `CLIENT_URL` | No | `http://localhost:5173` | Allowed CORS origin |
+| `BCRYPT_ROUNDS` | No | `10` (`4` in test) | Integer `8–15` (`4–15` in test) |
+| `SIMULATION_STEP_MS` | No | `1500` | Integer `10–60000` ms per simulated pipeline step |
+
+### Frontend (`frontend/.env.example`)
+| Variable | Required | Default | Notes |
+| --- | --- | --- | --- |
+| `VITE_API_BASE_URL` | No | `/api` | Override for deployed API origin (e.g. `https://api.example.com/api`) |
+
+---
+
+## API Overview
+
+All endpoints live under `/api`. Every route except `/health`, `/auth/register`, and `/auth/login` requires `Authorization: Bearer <jwt>`. Ownership is scoped to the authenticated user; accessing another user's resource returns `404`.
+
+| Method | Endpoint | Auth | Status | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | `200` / `503` | Server & MongoDB readiness check |
+| `POST` | `/api/auth/register` | Public | `201` / `400` / `409` | Register account, hash password, issue JWT |
+| `POST` | `/api/auth/login` | Public | `200` / `400` / `401` | Verify credentials, issue JWT |
+| `GET` | `/api/auth/me` | Protected | `200` / `401` | Get current user profile |
+| `GET` | `/api/projects` | Protected | `200` | List user's projects with live deployment stats |
+| `POST` | `/api/projects` | Protected | `201` / `400` / `409` | Create project |
+| `GET` | `/api/projects/:id` | Protected | `200` / `400` / `404` | Get project by ID |
+| `PATCH` | `/api/projects/:id` | Protected | `200` / `400` / `404` / `409` | Update project |
+| `DELETE` | `/api/projects/:id` | Protected | `204` / `400` / `404` | Delete project + cascade deployments/logs/incidents |
+| `GET` | `/api/deployments` | Protected | `200` | Paginated deployments (`?projectId&status&environment&page&limit`) |
+| `POST` | `/api/deployments` | Protected | `201` / `400` / `404` | Create `Queued` deployment & start simulation |
+| `GET` | `/api/deployments/:id` | Protected | `200` / `404` | Deployment details with linked logs & incidents |
+| `GET` | `/api/deployments/:id/logs` | Protected | `200` / `404` | Ordered chronological log stream |
+| `DELETE` | `/api/deployments/:id` | Protected | `204` / `404` | Cancel timer & delete deployment + logs + incidents |
+| `GET` | `/api/logs` | Protected | `200` | Filterable log explorer (`?projectId&deploymentId&status&level&page&limit`) |
+| `GET` | `/api/incidents` | Protected | `200` | Paginated incidents (`?projectId&deploymentId&status&severity&page&limit`) |
+| `POST` | `/api/incidents` | Protected | `201` / `400` / `404` | Create incident (enforces `deployment.status === 'Failed'`) |
+| `GET` | `/api/incidents/:id` | Protected | `200` / `404` | Get incident by ID |
+| `PATCH` | `/api/incidents/:id` | Protected | `200` / `400` / `404` | Update status/severity/resolution notes (preserves original `resolvedAt`) |
+| `GET` | `/api/analytics/summary` | Protected | `200` | MongoDB `$facet` totals, success rate, trends, environment breakdown, recent activity |
+
+---
+
+## Screenshots
+
+### Analytics Dashboard (Desktop)
+![DeployPulse Analytics Dashboard](docs/screenshots/dashboard.png)
+
+> *Additional screenshots (Projects, Deployment Detail & Live Log Stream, Logs Explorer, Incidents, and Mobile drawer) can be captured locally from `http://localhost:5173` and placed in `docs/screenshots/`.*
+
+---
+
+## Test Results
+
+All tests below were executed locally against real code paths:
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Backend regression suite (Vitest + Supertest + `mongodb-memory-server`) | `cd backend && npm test` | **4 files passed, 39/39 tests passed** |
+| Backend live API verification script (health, auth, JWT, CRUD, simulation, logs, incidents, analytics, isolation, cascade delete) | `node verify_backend.mjs` | **55/55 assertions passed** |
+| Frontend journey & formatter suite (Vitest + React Testing Library) | `cd frontend && npm test` | **5 files passed, 15/15 tests passed** |
+| Frontend production build | `cd frontend && npm run build` | **Passed** (`dist/` built cleanly; Vite warns >500 kB chunk due to Recharts) |
+| Live browser end-to-end walkthrough (13 journeys, `390×844` mobile & `1280×800` desktop) | Live Vite + Express + MongoDB `7.0.24` | **13/13 journeys passed**, 0 console errors, 0 unexpected HTTP ≥ 400 responses |
+
+### Security Audit Status (Unresolved — Documented Intentionally)
+No major-version upgrades or warning suppressions were applied automatically:
+- **Backend (`npm audit`):** `11` advisories (`3 moderate, 1 high, 7 critical`):
+  - *Production:* `mongoose@8.24.15` → transitive `mongodb@6.20.0` (fixed in `mongoose@9.13.6`) and direct `zod@3.25.76` (fixed in `zod@4.6.7`).
+  - *Dev/test only:* `mongodb-memory-server@10.4.3` (latest `12.1.0`) and `vitest@2.1.9` toolchain (`@vitest/mocker`, `vite`, `vite-node`, `esbuild`, `tinypool`; fixed in `vitest@5.1.2`).
+- **Frontend (`npm audit`):** `8` advisories (`4 moderate, 1 high, 3 critical`):
+  - *Production:* direct `react-router-dom@6.x` → transitive `react-router` (fixed in `react-router-dom@7.18.8`; SSR-related advisories do not apply to this client-only SPA).
+  - *Dev/test only:* `vitest@2.1.9` toolchain (`@vitest/mocker`, nested `vite`, `vite-node`, `esbuild`, `tinypool`; fixed in `vitest@5.1.2`).
+
+---
+
+## Known Limitations
+
+1. **In-memory deployment simulation:** Active timers live inside Node process memory. Restarting the server mid-deployment leaves in-flight `Queued`/`Running` records stalled (*production fix: BullMQ + Redis or dedicated worker service*).
+2. **Polling instead of WebSockets/SSE:** Status updates use smart conditional HTTP polling that stops when idle (*production fix: Server-Sent Events or WebSockets*).
+3. **JWT in `localStorage`:** Easier for a decoupled SPA + REST assignment, but carries XSS trade-offs vs. `HttpOnly; Secure; SameSite=Strict` cookies with CSRF protection.
+4. **No token revocation or refresh rotation:** Valid JWTs remain accepted on non-`/me` endpoints until expiry even if a user logs out or is deleted.
+5. **Non-transactional cascade delete:** `deleteProject` deletes child documents sequentially (multi-document transactions require a MongoDB Replica Set / Atlas).
+6. **Single-user ownership model:** Users own and view only their own projects, deployments, logs, and incidents (no team/organization sharing yet).
+7. **Known minor UI note:** In the built-in preview webview, native `<select>` picker icons wrapped vertically beneath labels; verify native dropdown appearance in Chrome/Firefox/Edge when recording final demo screenshots.
+8. **Pending major dependency upgrades:** Documented above in the Security Audit Status section.
