@@ -262,6 +262,15 @@ All tests below were executed locally against real code paths:
 | Frontend journey & formatter suite (Vitest + React Testing Library) | `cd frontend && npm test` | **5 files passed, 15/15 tests passed** |
 | Frontend production build | `cd frontend && npm run build` | **Passed** (`dist/` built cleanly; Vite warns >500 kB chunk due to Recharts) |
 | Live browser end-to-end walkthrough (13 journeys, `390×844` mobile & `1280×800` desktop) | Live Vite + Express + MongoDB `7.0.24` | **13/13 journeys passed**, 0 console errors, 0 unexpected HTTP ≥ 400 responses |
+| Live production smoke test (Vercel + Render + MongoDB Atlas) | `https://frigga-one.vercel.app` | **10/10 flows passed**, 0 console/CORS errors, 0 failed HTTP requests (`Dec 20, 2026`) |
+
+#### Live Production Verification Details (`Dec 20, 2026`)
+Verified directly against the live Vercel frontend, Render API, and MongoDB Atlas cluster:
+- Redirect to `/login`, registration (`Demo Reviewer`), session persistence across reload.
+- Created project `checkout-service` and triggered both a `Production` (`Force Success` → `Successful`, `3.0s`, 4 stage logs) and `Staging` (`Force Failure` → `Failed`, `3.0s`, error log + failure banner) deployment.
+- Created a `High` severity incident linked to the failed deployment, filtered `/logs` by `ERROR`, and resolved the incident with resolution notes and `resolvedAt` timestamp.
+- Confirmed live Atlas-backed KPIs on `/dashboard`: **Total Deployments: `2`**, **Success Rate: `50%`**, **Successful / Failed: `1 / 1`**, **Avg duration: `3.0s`**, **Open Incidents: `0`**.
+- **Demo account (optional preview):** `demo.reviewer.prod@example.com` / `DemoPassword123!` *(test data only — you can also register your own account).*
 
 ### Security Audit Status (Unresolved — Documented Intentionally)
 No major-version upgrades or warning suppressions were applied automatically:
