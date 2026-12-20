@@ -5,8 +5,9 @@ A full-stack MERN application for managing projects, triggering simulated deploy
 ### Live Demo
 - **Frontend (Vercel):** https://frigga-one.vercel.app
 - **Backend API Health (Render):** https://deploypulse-api-mq14.onrender.com/api/health
+- **Demo Account:** `demo.reviewer.prod@example.com` / `DemoPassword123!` *(pre-seeded with live test data — or register your own account)*
 
-> *Note:* The Render backend runs on the free tier and sleeps after inactivity, so the first request after idle may take 30–60 seconds to wake up. Please use test/demo accounts only.
+> *Note:* The Render backend runs on the free tier and sleeps after inactivity, so the first request after idle may take 30–60 seconds to wake up. Please use test/demo data only.
 
 ---
 
@@ -90,6 +91,13 @@ flowchart LR
 - **Services** (`src/services/`): Own business rules, ownership isolation (`owner` / `triggeredBy` / `reportedBy`), cascade deletes, and MongoDB aggregations.
 - **Models** (`src/models/`): `User`, `Project`, `Deployment`, `DeploymentLog`, and `Incident` with query-aligned indexes.
 - **Error Handling** (`src/middleware/errorHandler.js`): Normalizes `AppError`, Mongoose `CastError` / `ValidationError`, duplicate key (`11000` → `409`), and malformed JSON (`400`) without leaking stack traces in production.
+
+### Key Engineering Decisions
+- **Separate `DeploymentLog` collection:** Avoids MongoDB's 16 MB document limit and unbounded embedded arrays; allows indexed pagination and cross-deployment filtering by project, status, and level without `$lookup` overhead.
+- **Atomic simulator transitions:** Both `Queued → Running` and `Running → Successful | Failed` use conditional `findOneAndUpdate` queries (with `$subtract`/`$ifNull`/`$max` computing `durationMs` atomically), preventing race conditions or stray terminal logs if a deployment is deleted mid-flight.
+- **Single-round-trip analytics (`$facet`):** Computes KPIs, daily trends, and environment breakdowns directly from MongoDB. In-flight (`Queued` / `Running`) deployments are excluded from the success-rate denominator so active deploys do not artificially depress metrics.
+- **Anti-enumeration ownership checks:** Accessing another user's project, deployment, log stream, or incident returns `404` instead of `403`, preventing resource ID probing.
+- **Testable app factory:** `src/app.js` is exported separately from `src/server.js`, so Supertest runs against the real Express middleware stack without binding a TCP port.
 
 ---
 
@@ -247,17 +255,15 @@ All endpoints live under `/api`. Every route except `/health`, `/auth/register`,
 ### Analytics Dashboard (Desktop)
 ![DeployPulse Analytics Dashboard](docs/screenshots/dashboard.png)
 
-> *Additional screenshots (Projects, Deployment Detail & Live Log Stream, Logs Explorer, Incidents, and Mobile drawer) can be captured locally from `http://localhost:5173` and placed in `docs/screenshots/`.*
-
 ---
 
 ## Test Results
 
-All tests below were executed locally against real code paths:
+All tests below were executed against real code paths:
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Backend regression suite (Vitest + Supertest + `mongodb-memory-server`) | `cd backend && npm test` | **4 files passed, 39/39 tests passed** |
+| Backend regression suite (Vitest + Supertest + `mongodb-memory-server`) | `cd backend && npm test` | **4 files passed, 40/40 tests passed** |
 | Backend live API verification script (health, auth, JWT, CRUD, simulation, logs, incidents, analytics, isolation, cascade delete) | `node verify_backend.mjs` | **55/55 assertions passed** |
 | Frontend journey & formatter suite (Vitest + React Testing Library) | `cd frontend && npm test` | **5 files passed, 15/15 tests passed** |
 | Frontend production build | `cd frontend && npm run build` | **Passed** (`dist/` built cleanly; Vite warns >500 kB chunk due to Recharts) |
