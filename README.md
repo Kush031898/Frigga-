@@ -259,7 +259,16 @@ All endpoints live under `/api`. Every route except `/health`, `/auth/register`,
 
 ## Code0 Usage Evidence
 
-Screenshots documenting Code0 (`Code-Zero` agent in VS Code) used during DeployPulse code tracing, test planning, task execution, and test verification (the resulting tests are included and verified on `main`):
+I used the **Code0 VS Code Extension** (`frigga.code0`) during testing and codebase verification for DeployPulse, keeping full ownership of architecture, validation, and final checks. Below are the **4 specific Code0 activities** documented from my sessions (with screenshots verifying each step):
+
+| # | Development Activity | How Code0 Helped | What I Independently Verified | Final Outcome |
+| --- | --- | --- | --- | --- |
+| 1 | **Incident Creation Flow Trace** | Traced `POST /api/incidents` end-to-end across `incidentRoutes.js`, `createIncidentSchema`, `incidentController.js`, `incidentService.js`, and `models/Incident.js` (`Auto` mode). | Confirmed the traced service rules (`deployment.status === 'Failed'`, default status `'Open'`, populated refs) matched the actual codebase and ownership checks. | Clear mental map of the request lifecycle used to write targeted API tests without changing production code. |
+| 2 | **Test Coverage Gap Analysis & Planning** | Generated the structured *"DeployPulse regression and integration test coverage"* plan identifying gaps between simulator unit tests and full Express + MongoDB API integration tests. | Reviewed the plan scope to ensure it kept production code untouched and reused the existing Supertest + `MongoMemoryServer` harness in `backend/tests/setup.js`. | Prioritized P0 deployment lifecycle and incident API integration tests plus frontend incident-report journey coverage. |
+| 3 | **Incident API Integration Testing** | Executed the planned task *"Test incident creation rules and persistence through the API"*, producing `backend/tests/incidentApi.integration.test.js` covering accepted `201` creation, invalid state/ownership rejections, and unchanged DB counts. | Inspected the assertions (`status === 'Failed'`, `errorMessage`, `DEPLOYMENT_NOT_FAILED`, `DEPLOYMENT_NOT_FOUND`) and independently re-ran `cd backend && npm test`. | Verified **44 backend tests across 6 files** immediately after task completion (subsequently expanded to **46**). |
+| 4 | **Deployment API & Frontend Test Completion** | Added `backend/tests/deploymentApi.integration.test.js` (lifecycle polling, ownership scoping, delete cancellation) and expanded `frontend/tests/LogsAndIncidents.test.jsx` for manual incident reporting. | Independently executed both `cd backend && npm test` and `cd frontend && npm test` on `main` (and kept `.code0/` out of Git via `.gitignore`). | **46/46 backend tests (6 files)** and **17/17 frontend tests (5 files)** passing on `main`. |
+
+### Evidence Screenshots
 
 1. **Incident creation backend flow trace** — Code0 tracing `POST /incidents` across routes, Zod validator, controller, service, and Mongoose model:
    ![Code0 Incident Backend Flow Trace](docs/code0-evidence/code0-incident-backend-flow-trace.png)
